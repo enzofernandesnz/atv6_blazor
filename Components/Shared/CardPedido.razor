@@ -1,0 +1,61 @@
+@using GerenciamentoPedidos.Models
+
+<div class="card mb-3">
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-8">
+                <h5 class="card-title">Pedido #@Pedido.Id</h5>
+                <p class="card-text">
+                    <strong>Cliente:</strong> @Pedido.Cliente.Nome<br />
+                    <strong>Email:</strong> @Pedido.Cliente.Email<br />
+                    <strong>Data:</strong> @Pedido.DataPedido.ToString("dd/MM/yyyy HH:mm")<br />
+                    <strong>Status:</strong> 
+                    <span class="badge @GetStatusBadgeClass()">@Pedido.Status</span>
+                </p>
+            </div>
+            <div class="col-md-4 text-end">
+                <h4 class="text-primary">@Pedido.Total.ToString("C")</h4>
+                <small class="text-muted">@Pedido.Itens.Count item(s)</small>
+                <div class="mt-2">
+                    <button class="btn btn-primary btn-sm me-2" @onclick="() => OnEditar.InvokeAsync(Pedido.Id)">
+                        <i class="bi bi-pencil"></i> Editar
+                    </button>
+                    <button class="btn btn-danger btn-sm" @onclick="() => OnRemover.InvokeAsync(Pedido.Id)">
+                        <i class="bi bi-trash"></i> Remover
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public Pedido Pedido { get; set; } = new();
+    [Parameter] public EventCallback<int> OnEditar { get; set; }
+    [Parameter] public EventCallback<int> OnRemover { get; set; }
+
+    private bool shouldRender = true;
+
+    protected override bool ShouldRender()
+    {
+        return shouldRender;
+    }
+
+    protected override void OnParametersSet()
+    {
+        shouldRender = true;
+    }
+
+    private string GetStatusBadgeClass()
+    {
+        return Pedido.Status.ToLower() switch
+        {
+            "pendente" => "bg-warning text-dark",
+            "processando" => "bg-info text-dark",
+            "concluído" => "bg-success",
+            "cancelado" => "bg-danger",
+            _ => "bg-secondary"
+        };
+    }
+}
+

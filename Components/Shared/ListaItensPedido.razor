@@ -1,0 +1,159 @@
+@using GerenciamentoPedidos.Models
+
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">Itens do Pedido</h5>
+        <button type="button" class="btn btn-success btn-sm" @onclick="AbrirFormularioItem">
+            <i class="bi bi-plus"></i> Adicionar Item
+        </button>
+    </div>
+    <div class="card-body">
+        @if (Itens.Any())
+        {
+            <div class="table-responsive">
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Produto</th>
+                            <th>Preço Unit.</th>
+                            <th>Quantidade</th>
+                            <th>Subtotal</th>
+                            <th>Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in Itens)
+                        {
+                            <tr>
+                                <td>
+                                    <strong>@item.Produto.Nome</strong><br />
+                                    <small class="text-muted">@item.Produto.Categoria</small>
+                                </td>
+                                <td>@item.Produto.Preco.ToString("C")</td>
+                                <td>@item.Quantidade</td>
+                                <td><strong>@item.Subtotal.ToString("C")</strong></td>
+                                <td>
+                                    <button class="btn btn-outline-primary btn-sm me-1" @onclick="() => EditarItem(item)">
+                                        <i class="bi bi-pencil"></i>
+                                    </button>
+                                    <button class="btn btn-outline-danger btn-sm" @onclick="() => RemoverItem(item)">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="row">
+                <div class="col-md-6 offset-md-6">
+                    <div class="card bg-light">
+                        <div class="card-body">
+                            <h5 class="card-title">Total do Pedido</h5>
+                            <h3 class="text-primary">@Total.ToString("C")</h3>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="text-center py-4">
+                <i class="bi bi-cart-x" style="font-size: 3rem; color: #ccc;"></i>
+                <p class="text-muted mt-2">Nenhum item adicionado ao pedido.</p>
+            </div>
+        }
+    </div>
+</div>
+
+<FormularioItemPedido @ref="formularioItemPedido"
+                      ItemPedido="itemParaEdicao"
+                      OnSalvar="SalvarItem"
+                      OnCancelar="CancelarEdicaoItem"
+                      IsVisible="exibirFormularioItem" />
+
+@code {
+    [Parameter] public List<ItemPedido> Itens { get; set; } = new();
+    [Parameter] public EventCallback<List<ItemPedido>> ItensChanged { get; set; }
+    [Parameter] public EventCallback<ItemPedido> OnRemoverItem { get; set; }
+
+    private FormularioItemPedido? formularioItemPedido;
+    private ItemPedido itemParaEdicao = new();
+    private bool exibirFormularioItem = false;
+    private bool shouldRender = true;
+
+    public decimal Total => Itens?.Sum(i => i.Subtotal) ?? 0;
+
+    protected override bool ShouldRender()
+    {
+        return shouldRender;
+    }
+
+    protected override void OnParametersSet()
+    {
+        shouldRender = true;
+    }
+
+    private void AbrirFormularioItem()
+    {
+        itemParaEdicao = new ItemPedido();
+        exibirFormularioItem = true;
+        formularioItemPedido?.Show();
+    }
+
+    private void EditarItem(ItemPedido item)
+    {
+        itemParaEdicao = new ItemPedido
+        {
+            Id = item.Id,
+            Produto = item.Produto,
+            Quantidade = item.Quantidade
+        };
+        exibirFormularioItem = true;
+        formularioItemPedido?.Show();
+    }
+
+    private async Task SalvarItem(ItemPedido item)
+    {
+        if (item.Id == 0)
+        {
+            // Novo item
+            item.Id = Itens.Count > 0 ? Itens.Max(i => i.Id) + 1 : 1;
+            Itens.Add(item);
+        }
+        else
+        {
+            // Editar item existente
+            var itemExistente = Itens.FirstOrDefault(i => i.Id == item.Id);
+            if (itemExistente != null)
+            {
+                itemExistente.Produto = item.Produto;
+                itemExistente.Quantidade = item.Quantidade;
+            }
+        }
+
+        await ItensChanged.InvokeAsync(Itens);
+        exibirFormularioItem = false;
+        formularioItemPedido?.Hide();
+        shouldRender = true;
+        StateHasChanged();
+    }
+
+    private async Task CancelarEdicaoItem()
+    {
+        exibirFormularioItem = false;
+        formularioItemPedido?.Hide();
+        shouldRender = true;
+        StateHasChanged();
+    }
+
+    private async Task RemoverItem(ItemPedido item)
+    {
+        Itens.Remove(item);
+        await ItensChanged.InvokeAsync(Itens);
+        await OnRemoverItem.InvokeAsync(item);
+        shouldRender = true;
+        StateHasChanged();
+    }
+}
+

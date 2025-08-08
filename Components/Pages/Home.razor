@@ -1,0 +1,119 @@
+﻿@page "/"
+
+<PageTitle>Sistema de Gerenciamento de Pedidos</PageTitle>
+
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <div class="jumbotron bg-primary text-white p-5 rounded mb-4">
+                <h1 class="display-4">Sistema de Gerenciamento de Pedidos</h1>
+                <p class="lead">Uma aplicação Blazor completa para gerenciar pedidos, clientes e produtos com comunicação avançada entre componentes.</p>
+                <hr class="my-4" />
+                <p>Desenvolvido como atividade prática de Blazor avançado, implementando boas práticas de arquitetura, validação de formulários e otimização do ciclo de vida.</p>
+                <a class="btn btn-light btn-lg" href="/pedidos" role="button">
+                    <i class="bi bi-cart-fill"></i> Gerenciar Pedidos
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">
+                        <i class="bi bi-cart-check text-primary"></i> Gerenciamento de Pedidos
+                    </h5>
+                    <p class="card-text">Crie, edite e visualize pedidos com múltiplos itens. Gerencie o status dos pedidos e acompanhe o progresso.</p>
+                    <ul class="list-unstyled">
+                        <li><i class="bi bi-check-circle text-success"></i> Adicionar/Editar pedidos</li>
+                        <li><i class="bi bi-check-circle text-success"></i> Gerenciar itens do pedido</li>
+                        <li><i class="bi bi-check-circle text-success"></i> Controle de status</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">
+                        <i class="bi bi-people text-info"></i> Gestão de Clientes
+                    </h5>
+                    <p class="card-text">Sistema integrado de clientes com validação de dados e associação automática aos pedidos.</p>
+                    <ul class="list-unstyled">
+                        <li><i class="bi bi-check-circle text-success"></i> Cadastro de clientes</li>
+                        <li><i class="bi bi-check-circle text-success"></i> Validação de email</li>
+                        <li><i class="bi bi-check-circle text-success"></i> Associação a pedidos</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title">
+                        <i class="bi bi-box text-warning"></i> Catálogo de Produtos
+                    </h5>
+                    <p class="card-text">Amplo catálogo de produtos organizados por categoria com preços atualizados.</p>
+                    <ul class="list-unstyled">
+                        <li><i class="bi bi-check-circle text-success"></i> Produtos por categoria</li>
+                        <li><i class="bi bi-check-circle text-success"></i> Controle de preços</li>
+                        <li><i class="bi bi-check-circle text-success"></i> Cálculo automático</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row mt-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">
+                        <i class="bi bi-gear text-secondary"></i> Recursos Técnicos Implementados
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <h6>Comunicação entre Componentes</h6>
+                            <ul>
+                                <li>Comunicação bidirecional complexa</li>
+                                <li>EventCallback para eventos</li>
+                                <li>Parameter para dados</li>
+                                <li>Propagação de eventos entre múltiplos níveis</li>
+                            </ul>
+
+                            <h6>Validação de Formulários</h6>
+                            <ul>
+                                <li>DataAnnotations nos modelos</li>
+                                <li>EditForm com DataAnnotationsValidator</li>
+                                <li>Mensagens de erro personalizadas</li>
+                                <li>Validação em tempo real</li>
+                            </ul>
+                        </div>
+                        <div class="col-md-6">
+                            <h6>Otimização do Ciclo de Vida</h6>
+                            <ul>
+                                <li>ShouldRender para performance</li>
+                                <li>OnParametersSetAsync para mudanças</li>
+                                <li>OnInitializedAsync para carregamento</li>
+                                <li>OnAfterRenderAsync para pós-renderização</li>
+                            </ul>
+
+                            <h6>Recursos Avançados</h6>
+                            <ul>
+                                <li>Filtro e paginação de dados</li>
+                                <li>Sistema de notificações</li>
+                                <li>Modal de confirmação reutilizável</li>
+                                <li>Injeção de dependência</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

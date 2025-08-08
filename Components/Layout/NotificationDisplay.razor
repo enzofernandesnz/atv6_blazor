@@ -1,0 +1,55 @@
+@using GerenciamentoPedidos.Services
+@inject NotificationService NotificationService
+@implements IDisposable
+
+@if (!string.IsNullOrEmpty(message))
+{
+    <div class="alert alert-@type alert-dismissible fade show position-fixed" 
+         style="top: 20px; right: 20px; z-index: 1050; min-width: 300px;" 
+         role="alert">
+        @message
+        <button type="button" class="btn-close" aria-label="Close" @onclick="ClearMessage"></button>
+    </div>
+}
+
+@code {
+    private string? message;
+    private string? type;
+    private Timer? timer;
+
+    protected override void OnInitialized()
+    {
+        NotificationService.OnShowMessage += HandleShowMessage;
+    }
+
+    private void HandleShowMessage(string msg, string msgType)
+    {
+        message = msg;
+        type = msgType;
+        StateHasChanged();
+
+        // Auto-hide após 5 segundos
+        timer?.Dispose();
+        timer = new Timer(new TimerCallback((_) =>
+        {
+            InvokeAsync(() =>
+            {
+                ClearMessage();
+            });
+        }), null, 5000, Timeout.Infinite);
+    }
+
+    private void ClearMessage()
+    {
+        message = null;
+        type = null;
+        StateHasChanged();
+    }
+
+    public void Dispose()
+    {
+        NotificationService.OnShowMessage -= HandleShowMessage;
+        timer?.Dispose();
+    }
+}
+

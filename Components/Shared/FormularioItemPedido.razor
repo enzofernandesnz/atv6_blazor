@@ -1,0 +1,116 @@
+@using GerenciamentoPedidos.Models
+@using GerenciamentoPedidos.Services
+@inject ProdutoService ProdutoService
+
+@if (IsVisible)
+{
+    <div class="modal fade show d-block" tabindex="-1" role="dialog" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">@(ItemPedido.Id == 0 ? "Adicionar Item" : "Editar Item")</h5>
+                    <button type="button" class="btn-close" aria-label="Close" @onclick="Cancelar"></button>
+                </div>
+                <EditForm Model="ItemPedido" OnValidSubmit="Salvar">
+                    <DataAnnotationsValidator />
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label for="produto" class="form-label">Produto</label>
+                            <select id="produto" class="form-select" @bind="produtoSelecionadoId">
+                                <option value="0">Selecione um produto...</option>
+                                @foreach (var produto in produtos)
+                                {
+                                    <option value="@produto.Id">@produto.Nome - @produto.Preco.ToString("C")</option>
+                                }
+                            </select>
+                            <ValidationMessage For="() => ItemPedido.Produto" />
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="quantidade" class="form-label">Quantidade</label>
+                            <InputNumber id="quantidade" class="form-control" @bind-Value="ItemPedido.Quantidade" />
+                            <ValidationMessage For="() => ItemPedido.Quantidade" />
+                        </div>
+
+                        @if (produtoSelecionadoId > 0 && ItemPedido.Quantidade > 0)
+                        {
+                            <div class="alert alert-info">
+                                <strong>Subtotal:</strong> @ItemPedido.Subtotal.ToString("C")
+                            </div>
+                        }
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" @onclick="Cancelar">Cancelar</button>
+                        <button type="submit" class="btn btn-primary">@(ItemPedido.Id == 0 ? "Adicionar" : "Salvar")</button>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public ItemPedido ItemPedido { get; set; } = new();
+    [Parameter] public EventCallback<ItemPedido> OnSalvar { get; set; }
+    [Parameter] public EventCallback OnCancelar { get; set; }
+    [Parameter] public bool IsVisible { get; set; }
+
+    private List<Produto> produtos = new();
+    private int produtoSelecionadoId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        produtos = await ProdutoService.ObterTodosProdutosAsync();
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (ItemPedido.Produto?.Id > 0)
+        {
+            produtoSelecionadoId = ItemPedido.Produto.Id;
+        }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (produtoSelecionadoId > 0)
+        {
+            var produto = await ProdutoService.ObterProdutoPorIdAsync(produtoSelecionadoId);
+            if (produto != null)
+            {
+                ItemPedido.Produto = produto;
+            }
+        }
+    }
+
+    private async Task Salvar()
+    {
+        if (produtoSelecionadoId > 0)
+        {
+            var produto = await ProdutoService.ObterProdutoPorIdAsync(produtoSelecionadoId);
+            if (produto != null)
+            {
+                ItemPedido.Produto = produto;
+                await OnSalvar.InvokeAsync(ItemPedido);
+            }
+        }
+    }
+
+    private async Task Cancelar()
+    {
+        await OnCancelar.InvokeAsync();
+    }
+
+    public void Show()
+    {
+        IsVisible = true;
+        StateHasChanged();
+    }
+
+    public void Hide()
+    {
+        IsVisible = false;
+        StateHasChanged();
+    }
+}
+

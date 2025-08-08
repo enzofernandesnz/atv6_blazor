@@ -1,0 +1,325 @@
+@page "/pedidos"
+@using GerenciamentoPedidos.Models
+@using GerenciamentoPedidos.Services
+@inject PedidoService PedidoService
+@inject ClienteService ClienteService
+@inject NotificationService NotificationService
+@rendermode InteractiveServer
+
+<PageTitle>Gerenciar Pedidos</PageTitle>
+
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h1>Gerenciamento de Pedidos</h1>
+                <button class="btn btn-primary" @onclick="AbrirFormularioNovoPedido">
+                    <i class="bi bi-plus"></i> Novo Pedido
+                </button>
+            </div>
+
+            <!-- Filtros -->
+            <div class="card mb-4">
+                <div class="card-body">
+                    <h5 class="card-title">Filtros</h5>
+                    <div class="row">
+                        <div class="col-md-3">
+                            <label for="filtroStatus" class="form-label">Status</label>
+                            <select id="filtroStatus" class="form-select" @bind="filtroStatus" @bind:after="AplicarFiltros">
+                                <option value="">Todos os status</option>
+                                @foreach (var status in statusDisponiveis)
+                                {
+                                    <option value="@status">@status</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="filtroCliente" class="form-label">Cliente</label>
+                            <select id="filtroCliente" class="form-select" @bind="filtroClienteId" @bind:after="AplicarFiltros">
+                                <option value="0">Todos os clientes</option>
+                                @foreach (var cliente in clientes)
+                                {
+                                    <option value="@cliente.Id">@cliente.Nome</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label for="itensPorPagina" class="form-label">Itens por página</label>
+                            <select id="itensPorPagina" class="form-select" @bind="itensPorPagina" @bind:after="AplicarFiltros">
+                                <option value="5">5</option>
+                                <option value="10">10</option>
+                                <option value="20">20</option>
+                                <option value="50">50</option>
+                            </select>
+                        </div>
+                        <div class="col-md-2 d-flex align-items-end">
+                            <button class="btn btn-outline-secondary" @onclick="LimparFiltros">
+                                <i class="bi bi-x-circle"></i> Limpar
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Lista de Pedidos -->
+            @if (carregando)
+            {
+                <div class="text-center py-5">
+                    <div class="spinner-border" role="status">
+                        <span class="visually-hidden">Carregando...</span>
+                    </div>
+                    <p class="mt-2">Carregando pedidos...</p>
+                </div>
+            }
+            else if (pedidos.Any())
+            {
+                @foreach (var pedido in pedidos)
+                {
+                    <CardPedido Pedido="pedido" 
+                                OnEditar="IniciarEdicaoPedido" 
+                                OnRemover="IniciarRemocaoPedido" />
+                }
+
+                <!-- Paginação -->
+                @if (totalPaginas > 1)
+                {
+                    <nav aria-label="Navegação de páginas">
+                        <ul class="pagination justify-content-center">
+                            <li class="page-item @(paginaAtual == 1 ? "disabled" : "")">
+                                <button class="page-link" @onclick="() => IrParaPagina(paginaAtual - 1)" disabled="@(paginaAtual == 1)">
+                                    Anterior
+                                </button>
+                            </li>
+
+                            @for (int i = Math.Max(1, paginaAtual - 2); i <= Math.Min(totalPaginas, paginaAtual + 2); i++)
+                            {
+                                var pagina = i;
+                                <li class="page-item @(paginaAtual == pagina ? "active" : "")">
+                                    <button class="page-link" @onclick="() => IrParaPagina(pagina)">@pagina</button>
+                                </li>
+                            }
+
+                            <li class="page-item @(paginaAtual == totalPaginas ? "disabled" : "")">
+                                <button class="page-link" @onclick="() => IrParaPagina(paginaAtual + 1)" disabled="@(paginaAtual == totalPaginas)">
+                                    Próxima
+                                </button>
+                            </li>
+                        </ul>
+                    </nav>
+
+                    <div class="text-center text-muted">
+                        Página @paginaAtual de @totalPaginas (@totalPedidos pedido(s) encontrado(s))
+                    </div>
+                }
+            }
+            else
+            {
+                <div class="text-center py-5">
+                    <i class="bi bi-inbox" style="font-size: 4rem; color: #ccc;"></i>
+                    <h3 class="text-muted mt-3">Nenhum pedido encontrado</h3>
+                    <p class="text-muted">@(FiltrosAtivos() ? "Tente ajustar os filtros ou" : "") Clique em "Novo Pedido" para começar.</p>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<!-- Componentes Modais -->
+<FormularioPedido @ref="formularioPedido"
+                  Pedido="pedidoParaEdicao"
+                  OnSalvar="SalvarPedido"
+                  OnCancelar="CancelarEdicaoPedido"
+                  IsVisible="exibirFormularioPedido" />
+
+<ConfirmacaoModal @ref="confirmModal"
+                  Title="Confirmar Remoção"
+                  Message="@mensagemConfirmacao"
+                  OnConfirm="ConfirmarRemocaoPedido"
+                  OnCancel="CancelarRemocaoPedido" />
+
+@code {
+    private List<Pedido> pedidos = new();
+    private List<Cliente> clientes = new();
+    private List<string> statusDisponiveis = new();
+    
+    private FormularioPedido? formularioPedido;
+    private ConfirmacaoModal? confirmModal;
+    
+    private Pedido pedidoParaEdicao = new();
+    private bool exibirFormularioPedido = false;
+    private bool carregando = true;
+    
+    // Filtros e Paginação
+    private string filtroStatus = "";
+    private int filtroClienteId = 0;
+    private int paginaAtual = 1;
+    private int itensPorPagina = 10;
+    private int totalPedidos = 0;
+    private int totalPaginas = 0;
+    
+    // Confirmação de remoção
+    private int pedidoIdParaRemover = 0;
+    private string mensagemConfirmacao = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CarregarDadosIniciais();
+        await CarregarPedidos();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            // Lógica pós-renderização se necessário
+            await Task.Delay(100); // Simular inicialização de bibliotecas JS se aplicável
+        }
+    }
+
+    private async Task CarregarDadosIniciais()
+    {
+        clientes = await ClienteService.ObterTodosClientesAsync();
+        statusDisponiveis = await PedidoService.ObterStatusDisponiveisAsync();
+    }
+
+    private async Task CarregarPedidos()
+    {
+        carregando = true;
+        StateHasChanged();
+
+        try
+        {
+            var statusFiltro = string.IsNullOrEmpty(filtroStatus) ? null : filtroStatus;
+            var clienteFiltro = filtroClienteId == 0 ? null : (int?)filtroClienteId;
+
+            pedidos = await PedidoService.FiltrarPedidosAsync(statusFiltro, clienteFiltro, paginaAtual, itensPorPagina);
+            totalPedidos = await PedidoService.ContarPedidosAsync(statusFiltro, clienteFiltro);
+            totalPaginas = (int)Math.Ceiling((double)totalPedidos / itensPorPagina);
+        }
+        finally
+        {
+            carregando = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task AplicarFiltros()
+    {
+        paginaAtual = 1;
+        await CarregarPedidos();
+    }
+
+    private async Task LimparFiltros()
+    {
+        filtroStatus = "";
+        filtroClienteId = 0;
+        paginaAtual = 1;
+        await CarregarPedidos();
+    }
+
+    private async Task IrParaPagina(int pagina)
+    {
+        if (pagina >= 1 && pagina <= totalPaginas)
+        {
+            paginaAtual = pagina;
+            await CarregarPedidos();
+        }
+    }
+
+    private bool FiltrosAtivos()
+    {
+        return !string.IsNullOrEmpty(filtroStatus) || filtroClienteId > 0;
+    }
+
+    private void AbrirFormularioNovoPedido()
+    {
+        pedidoParaEdicao = new Pedido();
+        exibirFormularioPedido = true;
+        formularioPedido?.Show();
+    }
+
+    private async Task IniciarEdicaoPedido(int pedidoId)
+    {
+        var pedidoOriginal = await PedidoService.ObterPedidoPorIdAsync(pedidoId);
+        if (pedidoOriginal != null)
+        {
+            // Criar uma cópia para edição
+            pedidoParaEdicao = new Pedido
+            {
+                Id = pedidoOriginal.Id,
+                Cliente = pedidoOriginal.Cliente,
+                DataPedido = pedidoOriginal.DataPedido,
+                Status = pedidoOriginal.Status,
+                Itens = pedidoOriginal.Itens.Select(i => new ItemPedido 
+                { 
+                    Id = i.Id, 
+                    Produto = i.Produto, 
+                    Quantidade = i.Quantidade 
+                }).ToList()
+            };
+            
+            exibirFormularioPedido = true;
+            formularioPedido?.Show();
+        }
+    }
+
+    private async Task SalvarPedido(Pedido pedido)
+    {
+        try
+        {
+            await PedidoService.SalvarPedidoAsync(pedido);
+            
+            var mensagem = pedido.Id == 0 ? 
+                "Pedido criado com sucesso!" : 
+                $"Pedido #{pedido.Id} atualizado com sucesso!";
+            
+            NotificationService.ShowSuccess(mensagem);
+            
+            exibirFormularioPedido = false;
+            formularioPedido?.Hide();
+            
+            await CarregarPedidos();
+        }
+        catch (Exception ex)
+        {
+            NotificationService.ShowError($"Erro ao salvar pedido: {ex.Message}");
+        }
+    }
+
+    private async Task CancelarEdicaoPedido()
+    {
+        exibirFormularioPedido = false;
+        formularioPedido?.Hide();
+        NotificationService.ShowInfo("Operação cancelada.");
+    }
+
+    private void IniciarRemocaoPedido(int pedidoId)
+    {
+        pedidoIdParaRemover = pedidoId;
+        mensagemConfirmacao = $"Tem certeza que deseja remover o pedido #{pedidoId}? Esta ação é irreversível.";
+        confirmModal?.Show();
+    }
+
+    private async Task ConfirmarRemocaoPedido()
+    {
+        try
+        {
+            await PedidoService.RemoverPedidoAsync(pedidoIdParaRemover);
+            NotificationService.ShowSuccess($"Pedido #{pedidoIdParaRemover} removido com sucesso!");
+            
+            confirmModal?.Hide();
+            await CarregarPedidos();
+        }
+        catch (Exception ex)
+        {
+            NotificationService.ShowError($"Erro ao remover pedido: {ex.Message}");
+        }
+    }
+
+    private void CancelarRemocaoPedido()
+    {
+        confirmModal?.Hide();
+        NotificationService.ShowInfo("Remoção cancelada.");
+    }
+}
+

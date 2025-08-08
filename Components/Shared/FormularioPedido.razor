@@ -1,0 +1,172 @@
+@using GerenciamentoPedidos.Models
+@using GerenciamentoPedidos.Services
+@inject ClienteService ClienteService
+@inject NotificationService NotificationService
+
+@if (IsVisible)
+{
+    <div class="modal fade show d-block" tabindex="-1" role="dialog" style="background-color: rgba(0,0,0,0.5);">
+        <div class="modal-dialog modal-xl" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">@(Pedido.Id == 0 ? "Novo Pedido" : $"Editar Pedido #{Pedido.Id}")</h5>
+                    <button type="button" class="btn-close" aria-label="Close" @onclick="Cancelar"></button>
+                </div>
+                <EditForm Model="Pedido" OnValidSubmit="Salvar">
+                    <DataAnnotationsValidator />
+                    <div class="modal-body">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="cliente" class="form-label">Cliente</label>
+                                    <select id="cliente" class="form-select" @bind="clienteSelecionadoId">
+                                        <option value="0">Selecione um cliente...</option>
+                                        @foreach (var cliente in clientes)
+                                        {
+                                            <option value="@cliente.Id">@cliente.Nome - @cliente.Email</option>
+                                        }
+                                    </select>
+                                    <ValidationMessage For="() => Pedido.Cliente" />
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="mb-3">
+                                    <label for="status" class="form-label">Status</label>
+                                    <select id="status" class="form-select" @bind="Pedido.Status">
+                                        <option value="Pendente">Pendente</option>
+                                        <option value="Processando">Processando</option>
+                                        <option value="Concluído">Concluído</option>
+                                        <option value="Cancelado">Cancelado</option>
+                                    </select>
+                                    <ValidationMessage For="() => Pedido.Status" />
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="mb-3">
+                                    <label for="dataPedido" class="form-label">Data do Pedido</label>
+                                    <InputDate id="dataPedido" class="form-control" @bind-Value="Pedido.DataPedido" />
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-12">
+                                <ListaItensPedido Itens="Pedido.Itens" 
+                                                  ItensChanged="OnItensChanged"
+                                                  OnRemoverItem="OnRemoverItem" />
+                            </div>
+                        </div>
+
+                        @if (Pedido.Itens.Any())
+                        {
+                            <div class="row mt-3">
+                                <div class="col-md-6 offset-md-6">
+                                    <div class="alert alert-success">
+                                        <h5>Resumo do Pedido</h5>
+                                        <p><strong>Total de Itens:</strong> @Pedido.Itens.Count</p>
+                                        <p><strong>Valor Total:</strong> @Pedido.Total.ToString("C")</p>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" @onclick="Cancelar">Cancelar</button>
+                        <button type="submit" class="btn btn-primary" disabled="@(!PodeSerSalvo())">
+                            @(Pedido.Id == 0 ? "Criar Pedido" : "Salvar Alterações")
+                        </button>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public Pedido Pedido { get; set; } = new();
+    [Parameter] public EventCallback<Pedido> OnSalvar { get; set; }
+    [Parameter] public EventCallback OnCancelar { get; set; }
+    [Parameter] public bool IsVisible { get; set; }
+
+    private List<Cliente> clientes = new();
+    private int clienteSelecionadoId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        clientes = await ClienteService.ObterTodosClientesAsync();
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Pedido.Cliente?.Id > 0)
+        {
+            clienteSelecionadoId = Pedido.Cliente.Id;
+        }
+
+        if (clienteSelecionadoId > 0)
+        {
+            var cliente = await ClienteService.ObterClientePorIdAsync(clienteSelecionadoId);
+            if (cliente != null)
+            {
+                Pedido.Cliente = cliente;
+            }
+        }
+    }
+
+    private async Task Salvar()
+    {
+        if (clienteSelecionadoId > 0)
+        {
+            var cliente = await ClienteService.ObterClientePorIdAsync(clienteSelecionadoId);
+            if (cliente != null)
+            {
+                Pedido.Cliente = cliente;
+            }
+        }
+
+        if (PodeSerSalvo())
+        {
+            await OnSalvar.InvokeAsync(Pedido);
+        }
+        else
+        {
+            NotificationService.ShowError("Por favor, selecione um cliente e adicione pelo menos um item ao pedido.");
+        }
+    }
+
+    private async Task Cancelar()
+    {
+        await OnCancelar.InvokeAsync();
+    }
+
+    private Task OnItensChanged(List<ItemPedido> itens)
+    {
+        Pedido.Itens = itens;
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    private Task OnRemoverItem(ItemPedido item)
+    {
+        NotificationService.ShowInfo($"Item '{item.Produto.Nome}' removido do pedido.");
+        return Task.CompletedTask;
+    }
+
+    private bool PodeSerSalvo()
+    {
+        return clienteSelecionadoId > 0 && Pedido.Itens.Any();
+    }
+
+    public void Show()
+    {
+        IsVisible = true;
+        StateHasChanged();
+    }
+
+    public void Hide()
+    {
+        IsVisible = false;
+        StateHasChanged();
+    }
+}
+
